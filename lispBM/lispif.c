@@ -29,6 +29,7 @@
 #include "timeout.h"
 #include "lispbm.h"
 #include "mempools.h"
+#include "packet.h"
 #include "stm32f4xx_conf.h"
 #include "lbm_prof.h"
 #include "utils.h"
@@ -260,9 +261,12 @@ void lispif_process_cmd(unsigned char *data, unsigned int len,
 						if (print_all ||
 								((name[0] == 'v' || name[0] == 'V') &&
 										(name[1] == 't' || name[1] == 'T'))) {
-							strcpy((char*)(send_buffer_global + ind), name);
-							ind += strlen(name) + 1;
-							buffer_append_float32_auto(send_buffer_global, lbm_dec_as_float(lbm_cdr(key_val)), &ind);
+							int name_len = strlen(name);
+							if ((ind + name_len + 1 + 4) < PACKET_MAX_PL_LEN) {
+								strcpy((char*)(send_buffer_global + ind), name);
+								ind += name_len + 1;
+								buffer_append_float32_auto(send_buffer_global, lbm_dec_as_float(lbm_cdr(key_val)), &ind);
+							}
 						}
 					}
 
