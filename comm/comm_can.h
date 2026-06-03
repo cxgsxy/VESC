@@ -22,6 +22,7 @@
 
 #include "conf_general.h"
 #include "hal.h"
+#include "utils_sys.h"
 
 // Settings
 #define CAN_STATUS_MSGS_TO_STORE	10
@@ -96,5 +97,20 @@ void comm_can_send_status3(uint8_t id, bool replace);
 void comm_can_send_status4(uint8_t id, bool replace);
 void comm_can_send_status5(uint8_t id, bool replace);
 void comm_can_send_status6(uint8_t id, bool replace);
+
+/**
+ * Iterate over all CAN status messages that are valid (id >= 0) and
+ * recently received (age < max_age seconds).
+ *
+ * Usage:
+ *   can_status_msg *msg;
+ *   CAN_FOREACH_ACTIVE(msg, 0.1) {
+ *       comm_can_set_duty(msg->id, duty);
+ *   }
+ */
+#define CAN_FOREACH_ACTIVE(msg_ptr, max_age) \
+	for (int _can_i = 0; _can_i < CAN_STATUS_MSGS_TO_STORE; _can_i++) \
+		if (((msg_ptr) = comm_can_get_status_msg_index(_can_i)) != NULL && \
+			(msg_ptr)->id >= 0 && UTILS_AGE_S((msg_ptr)->rx_time) < (max_age))
 
 #endif /* COMM_CAN_H_ */

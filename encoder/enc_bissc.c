@@ -29,6 +29,7 @@
 #include "utils_math.h"
 #include "spi_bb.h"
 #include "timer.h"
+#include "enc_utils.h"
 
 #include <math.h>
 #include <string.h>
@@ -112,11 +113,7 @@ void compute_bissc_callback(SPIDriver *pspi) {
 		BISSC_config_t *cfg = (BISSC_config_t*)pspi->app_arg;
 		spiUnselectI(cfg->spi_dev);
 
-		float timestep = timer_seconds_elapsed_since(cfg->state.last_update_time);
-		if (timestep > 1.0) {
-			timestep = 1.0;
-		}
-		cfg->state.last_update_time = timer_time_now();
+		float timestep = enc_update_timestep(&cfg->state.last_update_time);
 
 		int lenghtDataBit = cfg->enc_res;
 

@@ -30,6 +30,7 @@
 #include "utils_math.h"
 #include "utils_sys.h"
 #include "comm_can.h"
+#include "app_utils.h"
 #include <math.h>
 
 // Settings
@@ -174,12 +175,9 @@ static THD_FUNCTION(ppm_thread, arg) {
 			float timeoutCurrent = timeout_get_brake_current();
 			mc_interface_set_brake_current(timeoutCurrent);
 			if(config.multi_esc){
-				for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-					can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-					if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-						comm_can_set_current_brake(msg->id, timeoutCurrent);
-					}
+				can_status_msg *msg;
+				CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+					comm_can_set_current_brake(msg->id, timeoutCurrent);
 				}
 			}
 			continue;
@@ -406,25 +404,22 @@ static THD_FUNCTION(ppm_thread, arg) {
 
 		//If multiple VESCs over CAN, store highest/lowest running values of the whole setup
 		if (config.multi_esc) {
-			for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-				can_status_msg *msg = comm_can_get_status_msg_index(i);
+			can_status_msg *msg;
+			CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+				if (fabsf(msg->rpm) < fabsf(rpm_lowest)) {
+					rpm_lowest = msg->rpm;
+				}
 
-				if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-					if (fabsf(msg->rpm) < fabsf(rpm_lowest)) {
-						rpm_lowest = msg->rpm;
-					}
+				if (fabsf(msg->rpm) > fabsf(rpm_highest)) {
+					rpm_highest = msg->rpm;
+				}
 
-					if (fabsf(msg->rpm) > fabsf(rpm_highest)) {
-						rpm_highest = msg->rpm;
-					}
+				if (fabsf(msg->current) > current_highest_abs) {
+					current_highest_abs = fabsf(msg->current);
+				}
 
-					if (fabsf(msg->current) > current_highest_abs) {
-						current_highest_abs = fabsf(msg->current);
-					}
-
-					if (fabsf(msg->duty) > duty_highest_abs) {
-						duty_highest_abs = fabsf(msg->duty);
-					}
+				if (fabsf(msg->duty) > duty_highest_abs) {
+					duty_highest_abs = fabsf(msg->duty);
 				}
 			}
 		}
@@ -450,13 +445,10 @@ static THD_FUNCTION(ppm_thread, arg) {
 
 				// Send the same duty cycle to the other controllers
 				if (config.multi_esc) {
-					for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-						can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-						if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
+					can_status_msg *msg;
+						CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
 							comm_can_set_duty(msg->id, duty_rev);
 						}
-					}
 				}
 
 				current_mode = false;
@@ -470,15 +462,12 @@ static THD_FUNCTION(ppm_thread, arg) {
 			float current_filtered = mc_interface_get_tot_current_directional_filtered();
 			float duty = mc_interface_get_duty_cycle_now();
 
-			for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-				can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-				if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-					if (send_current) {
-						comm_can_set_current(msg->id, current_filtered);
-					} else if (send_duty) {
-						comm_can_set_duty(msg->id, duty);
-					}
+			can_status_msg *msg;
+			CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+				if (send_current) {
+					comm_can_set_current(msg->id, current_filtered);
+				} else if (send_duty) {
+					comm_can_set_duty(msg->id, duty);
 				}
 			}
 		}
@@ -489,12 +478,9 @@ static THD_FUNCTION(ppm_thread, arg) {
 
 				// Send brake command to all ESCs seen recently on the CAN bus
 				if (config.multi_esc) {
-					for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-						can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-						if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-							comm_can_set_current_brake_rel(msg->id, fabsf(servo_val));
-						}
+					can_status_msg *msg;
+					CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+						comm_can_set_current_brake_rel(msg->id, fabsf(servo_val));
 					}
 				}
 			} else {
@@ -520,32 +506,26 @@ static THD_FUNCTION(ppm_thread, arg) {
 							autoTCdisengaged = false;
 						}
 					}
-					for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-						can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-						if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-							//Traction Control - Applied to slaves except if a fault has occured on the local VESC (undriven wheel may generate fake RPM)
-							if (config.tc && config.tc_max_diff > 1.0 && !autoTCdisengaged) {
-								float rpm_tmp = msg->rpm;
-								if (is_reverse) {
-									rpm_tmp = -rpm_tmp;
-								}
-
-								float diff = rpm_tmp - rpm_lowest;
-								servo_val = utils_map(diff, 0.0, config.tc_max_diff, servo_val, 0.0);
-							}
-							//Send motor drive command to slaves
+					can_status_msg *msg;
+					CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+						if (config.tc && config.tc_max_diff > 1.0 && !autoTCdisengaged) {
+							float rpm_tmp = msg->rpm;
 							if (is_reverse) {
-								comm_can_set_current_rel(msg->id, -servo_val);
-							} else {
-								comm_can_set_current_rel(msg->id, servo_val);
+								rpm_tmp = -rpm_tmp;
 							}
+
+							float diff = rpm_tmp - rpm_lowest;
+							servo_val = app_calc_traction_control(diff, config.tc_max_diff, servo_val);
+						}
+						if (is_reverse) {
+							comm_can_set_current_rel(msg->id, -servo_val);
+						} else {
+							comm_can_set_current_rel(msg->id, servo_val);
 						}
 					}
-					//Traction Control - Applying locally
 					if (config.tc && config.tc_max_diff > 1.0) {
 						float diff = rpm_local - rpm_lowest;
-						current_out = utils_map(diff, 0.0, config.tc_max_diff, current, 0.0);
+						current_out = app_calc_traction_control(diff, config.tc_max_diff, current);
 						if (current_out < mcconf->cc_min_current) {
 							current_out = 0.0;
 						}

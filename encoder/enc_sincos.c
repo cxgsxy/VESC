@@ -28,6 +28,7 @@
 #include "utils_math.h"
 #include "hw.h"
 #include "timer.h"
+#include "enc_utils.h"
 
 #include <math.h>
 #include <string.h>
@@ -67,11 +68,7 @@ float enc_sincos_read_deg(ENCSINCOS_config_t *cfg) {
 
 	float module = SQ(sin) + SQ(cos);
 
-	float timestep = timer_seconds_elapsed_since(cfg->state.last_update_time);
-	if (timestep > 1.0) {
-		timestep = 1.0;
-	}
-	cfg->state.last_update_time = timer_time_now();
+	float timestep = enc_update_timestep(&cfg->state.last_update_time);
 
 	PROFILE_LINE();
 
