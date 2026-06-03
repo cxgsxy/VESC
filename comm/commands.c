@@ -572,7 +572,9 @@ void commands_process_packet(unsigned char *data, unsigned int len,
 			}
 
 			commands_apply_mcconf_hw_limits(mcconf);
-			conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2);
+			if (!conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2)) {
+				commands_printf("Warning: Failed to store mc configuration to EEPROM");
+			}
 			mc_interface_set_configuration(mcconf);
 			chThdSleepMilliseconds(200);
 
@@ -631,7 +633,9 @@ void commands_process_packet(unsigned char *data, unsigned int len,
 			commands_apply_appconf_hw_limits(appconf);
 
 			if (packet_id == COMM_SET_APPCONF) {
-				conf_general_store_app_configuration(appconf);
+				if (!conf_general_store_app_configuration(appconf)) {
+					commands_printf("Warning: Failed to store app configuration to EEPROM");
+				}
 			}
 
 			app_set_configuration(appconf);
@@ -693,7 +697,9 @@ void commands_process_packet(unsigned char *data, unsigned int len,
 	} break;
 
 	case COMM_REBOOT:
-		conf_general_store_backup_data();
+		if (!conf_general_store_backup_data()) {
+			commands_printf("Warning: Failed to store backup data before reboot");
+		}
 		NVIC_SystemReset();
 		break;
 
@@ -964,7 +970,9 @@ void commands_process_packet(unsigned char *data, unsigned int len,
 		commands_apply_mcconf_hw_limits(mcconf);
 
 		if (store) {
-			conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2);
+			if (!conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2)) {
+				commands_printf("Warning: Failed to store mc configuration to EEPROM");
+			}
 		}
 
 		mc_interface_set_configuration(mcconf);
@@ -1218,8 +1226,10 @@ void commands_process_packet(unsigned char *data, unsigned int len,
 			mcconf->l_battery_cut_end = end;
 
 			if (store) {
-				conf_general_store_mc_configuration(mcconf,
-						mc_interface_get_motor_thread() == 2);
+				if (!conf_general_store_mc_configuration(mcconf,
+						mc_interface_get_motor_thread() == 2)) {
+					commands_printf("Warning: Failed to store mc configuration to EEPROM");
+				}
 			}
 
 			mc_interface_set_configuration(mcconf);
@@ -1257,7 +1267,9 @@ void commands_process_packet(unsigned char *data, unsigned int len,
 		appconf->can_mode = mode;
 
 		if (store) {
-			conf_general_store_app_configuration(appconf);
+			if (!conf_general_store_app_configuration(appconf)) {
+				commands_printf("Warning: Failed to store app configuration to EEPROM");
+			}
 		}
 
 		app_set_configuration(appconf);
@@ -1410,7 +1422,9 @@ void commands_process_packet(unsigned char *data, unsigned int len,
 #ifdef USE_LISPBM
 		if (packet_id == COMM_LISP_ERASE_CODE) {
 			lispif_stop();
-			flash_helper_erase_code(CODE_IND_LISP_CONST);
+			if (flash_helper_erase_code(CODE_IND_LISP_CONST) != FLASH_COMPLETE) {
+				commands_printf("Warning: Failed to erase LISP_CONST flash sector");
+			}
 		}
 #endif
 
@@ -2506,7 +2520,9 @@ static THD_FUNCTION(blocking_thread, arg) {
 
 				app_configuration *appconf = (app_configuration*)app_get_configuration();
 				appconf->can_baud_rate = baud;
-				conf_general_store_app_configuration(appconf);
+				if (!conf_general_store_app_configuration(appconf)) {
+					commands_printf("Warning: Failed to store CAN baud rate to EEPROM");
+				}
 			}
 
 			ind = 0;

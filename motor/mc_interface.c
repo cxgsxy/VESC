@@ -174,10 +174,14 @@ void mc_interface_init(bool reset_conf) {
 
 	if (reset_conf) {
 		confgenerator_set_defaults_mcconf((mc_configuration*)&m_motor_1.m_conf);
-		conf_general_store_mc_configuration((mc_configuration*)&m_motor_1.m_conf, false);
+		if (!conf_general_store_mc_configuration((mc_configuration*)&m_motor_1.m_conf, false)) {
+			commands_printf("Warning: Failed to store default mc configuration (motor 1)");
+		}
 #ifdef HW_HAS_DUAL_MOTORS
 		confgenerator_set_defaults_mcconf((mc_configuration*)&m_motor_2.m_conf);
-		conf_general_store_mc_configuration((mc_configuration*)&m_motor_2.m_conf, true);
+		if (!conf_general_store_mc_configuration((mc_configuration*)&m_motor_2.m_conf, true)) {
+			commands_printf("Warning: Failed to store default mc configuration (motor 2)");
+		}
 #endif
 	} else {
 		conf_general_read_mc_configuration((mc_configuration*)&m_motor_1.m_conf, false);
@@ -1491,7 +1495,9 @@ void mc_interface_update_pid_pos_offset(float angle_now, bool store) {
 	utils_norm_angle(&mcconf->p_pid_offset);
 
 	if (store) {
-		conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2);
+		if (!conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2)) {
+			commands_printf("Warning: Failed to store mc configuration to EEPROM");
+		}
 	}
 
 	mc_interface_set_configuration(mcconf);

@@ -298,7 +298,7 @@ __attribute__((section(".text2"))) static bool store_eeprom_var(eeprom_var *v, i
 	mc_interface_release_motor_override_both();
 
 	if (!mc_interface_wait_for_motor_release_both(3.0)) {
-		return 100;
+		return false;
 	}
 
 	utils_sys_lock_cnt();
@@ -422,7 +422,9 @@ __attribute__((section(".text2"))) bool conf_general_store_app_configuration(app
 
 	g_backup.can_id = conf->controller_id;
 	g_backup.can_baud = conf->can_baud_rate;
-	conf_general_store_backup_data();
+	if (!conf_general_store_backup_data()) {
+		is_ok = false;
+	}
 
 	return is_ok;
 }

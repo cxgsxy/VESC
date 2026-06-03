@@ -592,8 +592,10 @@ __attribute__((section(".text2"))) void terminal_process_string(char *str) {
 		commands_printf("Performing DC offset calibration...");
 		int res = mcpwm_foc_dc_cal(true);
 		if (res >= 0) {
-			conf_general_store_mc_configuration((mc_configuration*)mc_interface_get_configuration(),
-					mc_interface_get_motor_thread() == 2);
+			if (!conf_general_store_mc_configuration((mc_configuration*)mc_interface_get_configuration(),
+					mc_interface_get_motor_thread() == 2)) {
+				commands_printf("Warning: DC cal succeeded but failed to store configuration to EEPROM");
+			}
 			commands_printf("Done!\n");
 		} else {
 			commands_printf("DC Cal Failed: %d\n", res);

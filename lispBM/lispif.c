@@ -709,7 +709,9 @@ bool lispif_restart(bool print, bool load_code, bool load_imports) {
 
 		if (const_write_error) {
 			const_write_error = false;
-			flash_helper_erase_code(CODE_IND_LISP_CONST);
+			if (flash_helper_erase_code(CODE_IND_LISP_CONST) != FLASH_COMPLETE) {
+				commands_printf_lisp("Warning: Failed to erase LISP_CONST flash sector");
+			}
 		}
 
 		bool save_heap = lisp_thd_running && lbm_image_exists();
@@ -754,7 +756,9 @@ bool lispif_restart(bool print, bool load_code, bool load_imports) {
 
 		if (!lbm_image_exists() || strcmp(lbm_image_get_version(), ver_str) != 0) {
 			commands_printf_lisp("Preparing new image...");
-			flash_helper_erase_code(CODE_IND_LISP_CONST);
+			if (flash_helper_erase_code(CODE_IND_LISP_CONST) != FLASH_COMPLETE) {
+				commands_printf_lisp("Warning: Failed to erase LISP_CONST flash sector for new image");
+			}
 			image_max_ind = 0;
 			lbm_image_create(ver_str);
 			load_imports = load_imports_before;
