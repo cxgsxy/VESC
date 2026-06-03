@@ -269,10 +269,14 @@ static void write_app_config(void) {
 	appconf->controller_id = (uint16_t)getParamByName("controller_id")->val;
 	mcconf->m_invert_direction = (uint8_t)getParamByName("ctl_dir")->val;;
 
-   	conf_general_store_app_configuration(appconf);
+   	if (!conf_general_store_app_configuration(appconf)) {
+   		commands_printf("Warning: UAVCAN failed to store app configuration to EEPROM");
+   	}
    	app_set_configuration(appconf);
 
-   	conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2);
+   	if (!conf_general_store_mc_configuration(mcconf, mc_interface_get_motor_thread() == 2)) {
+   		commands_printf("Warning: UAVCAN failed to store mc configuration to EEPROM");
+   	}
    	mc_interface_set_configuration(mcconf);
 
 	mempools_free_appconf(appconf);

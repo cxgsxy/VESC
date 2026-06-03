@@ -1749,7 +1749,9 @@ static lbm_value ext_can_update_baud(lbm_value *args, lbm_uint argn) {
 
 		app_configuration *appconf = (app_configuration*)app_get_configuration();
 		appconf->can_baud_rate = baud;
-		conf_general_store_app_configuration(appconf);
+		if (!conf_general_store_app_configuration(appconf)) {
+			commands_printf_lisp("Warning: Failed to store CAN baud rate to EEPROM");
+		}
 
 		return ENC_SYM_TRUE;
 	} else {
@@ -3326,7 +3328,9 @@ static lbm_value ext_uart_start(lbm_value *args, lbm_uint argn) {
 			appconf->app_to_use == APP_PPM_UART ||
 			appconf->app_to_use == APP_ADC_UART) {
 		appconf->app_to_use = APP_NONE;
-		conf_general_store_app_configuration(appconf);
+		if (!conf_general_store_app_configuration(appconf)) {
+			commands_printf_lisp("Warning: Failed to store app configuration to EEPROM");
+		}
 		app_set_configuration(appconf);
 	}
 	mempools_free_appconf(appconf);
@@ -3580,7 +3584,9 @@ static lbm_value ext_i2c_start(lbm_value *args, lbm_uint argn) {
 				appconf->app_to_use == APP_PPM_UART ||
 				appconf->app_to_use == APP_ADC_UART) {
 			appconf->app_to_use = APP_NONE;
-			conf_general_store_app_configuration(appconf);
+			if (!conf_general_store_app_configuration(appconf)) {
+				commands_printf_lisp("Warning: Failed to store app configuration to EEPROM");
+			}
 			app_set_configuration(appconf);
 		}
 		mempools_free_appconf(appconf);

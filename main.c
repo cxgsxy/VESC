@@ -333,9 +333,15 @@ int main(void) {
 
 	// Also erase LBM and Qml on config reset
 	if (cfg_reset) {
-		flash_helper_erase_code(CODE_IND_LISP_CONST);
-		flash_helper_erase_code(CODE_IND_LISP);
-		flash_helper_erase_code(CODE_IND_QML);
+		if (flash_helper_erase_code(CODE_IND_LISP_CONST) != FLASH_COMPLETE) {
+			commands_printf("Flash erase failed for LISP_CONST");
+		}
+		if (flash_helper_erase_code(CODE_IND_LISP) != FLASH_COMPLETE) {
+			commands_printf("Flash erase failed for LISP");
+		}
+		if (flash_helper_erase_code(CODE_IND_QML) != FLASH_COMPLETE) {
+			commands_printf("Flash erase failed for QML");
+		}
 	}
 
 	ledpwm_init();
@@ -351,7 +357,9 @@ int main(void) {
 	app_configuration *appconf = mempools_alloc_appconf();
 	if (cfg_reset) {
 		confgenerator_set_defaults_appconf(appconf);
-		conf_general_store_app_configuration(appconf);
+		if (!conf_general_store_app_configuration(appconf)) {
+			commands_printf("Failed to store default app configuration");
+		}
 	} else {
 		conf_general_read_app_configuration(appconf);
 	}

@@ -369,7 +369,9 @@ static bool lib_uart_start(uint32_t baudrate, bool half_duplex) {
 			appconf->app_to_use == APP_PPM_UART ||
 			appconf->app_to_use == APP_ADC_UART) {
 		appconf->app_to_use = APP_NONE;
-		conf_general_store_app_configuration(appconf);
+		if (!conf_general_store_app_configuration(appconf)) {
+			commands_printf("Warning: Failed to store app configuration to EEPROM");
+		}
 		app_set_configuration(appconf);
 	}
 	mempools_free_appconf(appconf);

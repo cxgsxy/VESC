@@ -49,6 +49,7 @@
 #define LISP_CONST_BASE							8
 #define QMLUI_MAX_SIZE							(1024 * 128 - 8)
 #define LISP_MAX_SIZE							(1024 * 128 - 8)
+#define FLASH_MOTOR_RELEASE_TIMEOUT				100
 
 // Base address of the Flash sectors
 #define ADDR_FLASH_SECTOR_0    					((uint32_t)0x08000000) // Base @ of Sector 0, 16 Kbytes
@@ -144,7 +145,8 @@ uint16_t flash_helper_erase_new_app(uint32_t new_app_size) {
 	mc_interface_release_motor_override_both();
 
 	if (!mc_interface_wait_for_motor_release_both(3.0)) {
-		return 100;
+		FLASH_Lock();
+		return FLASH_MOTOR_RELEASE_TIMEOUT;
 	}
 
 	utils_sys_lock_cnt();
@@ -420,7 +422,8 @@ static uint16_t erase_sector(uint32_t sector) {
 	mc_interface_release_motor_override_both();
 
 	if (!mc_interface_wait_for_motor_release_both(3.0)) {
-		return 100;
+		FLASH_Lock();
+		return FLASH_MOTOR_RELEASE_TIMEOUT;
 	}
 
 	utils_sys_lock_cnt();
@@ -444,7 +447,8 @@ static uint16_t write_data(uint32_t base, uint8_t *data, uint32_t len) {
 	mc_interface_release_motor_override_both();
 
 	if (!mc_interface_wait_for_motor_release_both(3.0)) {
-		return 100;
+		FLASH_Lock();
+		return FLASH_MOTOR_RELEASE_TIMEOUT;
 	}
 
 	utils_sys_lock_cnt();
