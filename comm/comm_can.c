@@ -1660,8 +1660,10 @@ static void decode_msg(uint32_t eid, uint8_t *data8, int len, bool is_replaced) 
 				}
 			}
 
-			memcpy(rx_buffer[buf_ind] + offset, data8, len);
-			rx_buffer_offset[buf_ind] = offset + len;
+			if ((offset + len) <= RX_BUFFER_SIZE) {
+				memcpy(rx_buffer[buf_ind] + offset, data8, len);
+				rx_buffer_offset[buf_ind] = offset + len;
+			}
 		} break;
 
 		case CAN_PACKET_FILL_RX_BUFFER_LONG: {

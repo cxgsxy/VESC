@@ -1834,6 +1834,9 @@ void commands_set_hw_data_handler(void(*func)(unsigned char *data, unsigned int 
 }
 
 void commands_send_app_data(unsigned char *data, unsigned int len) {
+	if (len > PACKET_MAX_PL_LEN - 1) {
+		return;
+	}
 	int32_t index = 0;
 	uint8_t *send_buffer_global = mempools_get_packet_buffer();
 	send_buffer_global[index++] = COMM_CUSTOM_APP_DATA;
@@ -1844,6 +1847,9 @@ void commands_send_app_data(unsigned char *data, unsigned int len) {
 }
 
 void commands_send_hw_data(unsigned char *data, unsigned int len) {
+	if (len > PACKET_MAX_PL_LEN - 1) {
+		return;
+	}
 	int32_t index = 0;
 	uint8_t *send_buffer_global = mempools_get_packet_buffer();
 	send_buffer_global[index++] = COMM_CUSTOM_HW_DATA;
