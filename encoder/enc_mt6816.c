@@ -29,6 +29,7 @@
 #include "utils_math.h"
 #include "spi_bb.h"
 #include "timer.h"
+#include "enc_utils.h"
 
 #include <math.h>
 #include <string.h>
@@ -76,11 +77,7 @@ void enc_mt6816_deinit(MT6816_config_t *cfg) {
 }
 
 void enc_mt6816_routine(MT6816_config_t *cfg) {
-	float timestep = timer_seconds_elapsed_since(cfg->state.last_update_time);
-	if (timestep > 1.0) {
-		timestep = 1.0;
-	}
-	cfg->state.last_update_time = timer_time_now();
+	float timestep = enc_update_timestep(&cfg->state.last_update_time);
 
 	uint16_t pos;
 	uint16_t reg_data_03;

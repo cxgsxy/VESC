@@ -28,6 +28,7 @@
 #include "utils_math.h"
 #include "spi_bb.h"
 #include "timer.h"
+#include "enc_utils.h"
 
 #include <string.h>
 #include <math.h>
@@ -122,11 +123,7 @@ void enc_as5x47u_spi_callback(SPIDriver *pspi) {
 		spiUnselectI(cfg->spi_dev);
 	
 		// Determine time step for error rate calculation
-		float timestep = timer_seconds_elapsed_since(cfg->state.last_update_time);
-		if (timestep > 1.0) {
-			timestep = 1.0;
-		}
-		cfg->state.last_update_time = timer_time_now();
+		float timestep = enc_update_timestep(&cfg->state.last_update_time);
 
 		uint8_t rx_crc = cfg->state.rx_buf[2];
 		uint8_t calc_crc = enc_as5x47u_crc8(cfg->state.rx_buf, 2, 0xC4) ^ 0xFF;

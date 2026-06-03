@@ -30,6 +30,7 @@
 #include "utils_sys.h"
 #include "comm_can.h"
 #include "hw.h"
+#include "app_utils.h"
 #include <math.h>
 
 // Settings
@@ -489,12 +490,9 @@ static THD_FUNCTION(adc_thread, arg) {
 			mc_interface_set_brake_current(timeout_get_brake_current());
 
 			if (config.multi_esc) {
-				for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-					can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-					if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-						comm_can_set_current_brake(msg->id, timeout_get_brake_current());
-					}
+				can_status_msg *msg;
+				CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+					comm_can_set_current_brake(msg->id, timeout_get_brake_current());
 				}
 			}
 
@@ -527,12 +525,9 @@ static THD_FUNCTION(adc_thread, arg) {
 			if (config.multi_esc) {
 				float current = mc_interface_get_tot_current_directional_filtered();
 
-				for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-					can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-					if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-						comm_can_set_current(msg->id, current);
-					}
+				can_status_msg *msg;
+				CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+					comm_can_set_current(msg->id, current);
 				}
 			}
 
@@ -545,15 +540,12 @@ static THD_FUNCTION(adc_thread, arg) {
 		float rpm_local = mc_interface_get_rpm();
 		float rpm_lowest = rpm_local;
 		if (config.multi_esc) {
-			for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-				can_status_msg *msg = comm_can_get_status_msg_index(i);
+			can_status_msg *msg;
+			CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+				float rpm_tmp = msg->rpm;
 
-				if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-					float rpm_tmp = msg->rpm;
-
-					if (fabsf(rpm_tmp) < fabsf(rpm_lowest)) {
-						rpm_lowest = rpm_tmp;
-					}
+				if (fabsf(rpm_tmp) < fabsf(rpm_lowest)) {
+					rpm_lowest = rpm_tmp;
 				}
 			}
 		}
@@ -562,12 +554,9 @@ static THD_FUNCTION(adc_thread, arg) {
 		if (send_duty && config.multi_esc) {
 			float duty = mc_interface_get_duty_cycle_now();
 
-			for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-				can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-				if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-					comm_can_set_duty(msg->id, duty);
-				}
+			can_status_msg *msg;
+			CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+				comm_can_set_duty(msg->id, duty);
 			}
 		}
 
@@ -577,12 +566,9 @@ static THD_FUNCTION(adc_thread, arg) {
 
 				// Send brake command to all ESCs seen recently on the CAN bus
 				if (config.multi_esc) {
-					for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-						can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-						if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-							comm_can_set_current_brake_rel(msg->id, current_rel);
-						}
+					can_status_msg *msg;
+					CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+						comm_can_set_current_brake_rel(msg->id, current_rel);
 					}
 				}
 			} else {
@@ -598,35 +584,32 @@ static THD_FUNCTION(adc_thread, arg) {
 
 				// Traction control
 				if (config.multi_esc) {
-					for (int i = 0;i < CAN_STATUS_MSGS_TO_STORE;i++) {
-						can_status_msg *msg = comm_can_get_status_msg_index(i);
-
-						if (msg->id >= 0 && UTILS_AGE_S(msg->rx_time) < MAX_CAN_AGE) {
-							if (config.tc && config.tc_max_diff > 1.0) {
-								float rpm_tmp = msg->rpm;
-								if (is_reverse) {
-									rpm_tmp = -rpm_tmp;
-								}
-
-								float diff = rpm_tmp - rpm_lowest;
-                                if (diff < TC_DIFF_MAX_PASS) diff = 0;
-                                if (diff > config.tc_max_diff) diff = config.tc_max_diff;
-								current_out = utils_map(diff, 0.0, config.tc_max_diff, current_rel, 0.0);
-							}
-
+					can_status_msg *msg;
+					CAN_FOREACH_ACTIVE(msg, MAX_CAN_AGE) {
+						if (config.tc && config.tc_max_diff > 1.0) {
+							float rpm_tmp = msg->rpm;
 							if (is_reverse) {
-								comm_can_set_current_rel(msg->id, -current_out);
-							} else {
-								comm_can_set_current_rel(msg->id, current_out);
+								rpm_tmp = -rpm_tmp;
 							}
+
+							float diff = rpm_tmp - rpm_lowest;
+							if (diff < TC_DIFF_MAX_PASS) diff = 0;
+							if (diff > config.tc_max_diff) diff = config.tc_max_diff;
+							current_out = app_calc_traction_control(diff, config.tc_max_diff, current_rel);
+						}
+
+						if (is_reverse) {
+							comm_can_set_current_rel(msg->id, -current_out);
+						} else {
+							comm_can_set_current_rel(msg->id, current_out);
 						}
 					}
 
 					if (config.tc) {
 						float diff = rpm_local - rpm_lowest;
-                        if (diff < TC_DIFF_MAX_PASS) diff = 0;
-                        if (diff > config.tc_max_diff) diff = config.tc_max_diff;
-						current_out = utils_map(diff, 0.0, config.tc_max_diff, current_rel, 0.0);
+						if (diff < TC_DIFF_MAX_PASS) diff = 0;
+						if (diff > config.tc_max_diff) diff = config.tc_max_diff;
+						current_out = app_calc_traction_control(diff, config.tc_max_diff, current_rel);
 					}
 				}
 

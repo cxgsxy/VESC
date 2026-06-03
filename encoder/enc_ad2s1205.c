@@ -29,6 +29,7 @@
 #include "utils_math.h"
 #include "spi_bb.h"
 #include "timer.h"
+#include "enc_utils.h"
 
 #include <string.h>
 #include <math.h>
@@ -66,11 +67,7 @@ void enc_ad2s1205_deinit(AD2S1205_config_t *cfg) {
 void enc_ad2s1205_routine(AD2S1205_config_t *cfg) {
 	uint16_t pos;
 
-	float timestep = timer_seconds_elapsed_since(cfg->state.last_update_time);
-	if (timestep > 1.0) {
-		timestep = 1.0;
-	}
-	cfg->state.last_update_time = timer_time_now();
+	float timestep = enc_update_timestep(&cfg->state.last_update_time);
 
 	// SAMPLE signal should have been be asserted in sync with ADC sampling
 #ifdef AD2S1205_RDVEL_GPIO
